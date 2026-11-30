@@ -35,6 +35,15 @@ One journey, in about 6 seconds:
 
 Any browser error or failed API call that isn't one of those two expected answers fails the test.
 
+On Windows, `next build` writes the prefetch files nested (`threat-model/__next.threat-model/__PAGE__.txt`) instead of under the flat name the browser asks for, so the journey and the CloudFront function test report 404s for them there. CI builds on Linux and is the reference.
+
+The README demo is recorded the same way, from the real app with live OSV, EPSS and KEV data:
+
+```bash
+DEMO=1 pnpm exec playwright test demo                      # writes docs/screenshots/demo-*.png
+uv run --with pillow python ../../scripts/make_demo_gif.py # joins them into docs/demo.gif
+```
+
 Without `NEXT_PUBLIC_API_URL` the project list runs on labelled sample data. The projects API arrives on Day 13.
 
 Security headers (CSP, HSTS, frame options) are not set here: a static export has no server, so CloudFront adds them (Day 15/16).
