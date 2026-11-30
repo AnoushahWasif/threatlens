@@ -196,7 +196,7 @@ resource "aws_iam_role_policy" "worker" {
 
 # --- the functions ----------------------------------------------------------------------------
 
-resource "aws_lambda_function" "function" {
+resource "aws_lambda_function" "function" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active - the API function is PassThrough on purpose, the worker is Active (decision 79)
   for_each         = local.functions
   function_name    = "${var.name}-${each.key}"
   role             = aws_iam_role.function[each.key].arn
