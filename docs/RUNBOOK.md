@@ -63,7 +63,7 @@ fields route, duration_ms
 **Usually:**
 - **Only the draft route:** the LLM is slow. That's expected up to its timeout, and it doesn't hold anything else up.
 - **Everything, with low traffic:** cold starts. Compare `Init Duration` in the `REPORT` lines. If that's the cause, it's a cost decision (provisioned concurrency), not a bug.
-- **Everything, with high traffic:** DynamoDB or Cognito key fetches. Look at the X-Ray service map for the slow segment.
+- **Everything, with high traffic:** DynamoDB or Cognito key fetches. The API isn't traced (decision 79), so sort the API's request log lines by duration in Logs Insights; for a closer look, switch its `tracing` to `Active` for a while.
 
 ## threatlens-dead-letters
 
