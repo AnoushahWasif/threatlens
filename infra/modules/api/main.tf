@@ -11,11 +11,16 @@ locals {
       # API Gateway gives up at 30 s, so there's no point running longer.
       timeout = 29
       memory  = 512
+      # Lambda samples the first request each second plus 5%, and ignores X-Ray sampling
+      # rules, so at low steady traffic almost every request would be traced. HTTP APIs send
+      # no trace header, so PassThrough means no traces; the alarms use metrics anyway.
+      tracing = "PassThrough"
     }
     worker = {
       handler = "threatlens_api.worker.lambda_handler"
       timeout = var.worker_timeout_seconds
       memory  = 1024
+      tracing = "Active" # one invocation per scan: few traces, and the slow path to see
     }
   }
 
@@ -191,7 +196,7 @@ resource "aws_iam_role_policy" "worker" {
 
 # --- the functions ----------------------------------------------------------------------------
 
-resource "aws_lambda_function" "function" {
+resource "aws_lambda_function" "function" { # nosemgrep: terraform.aws.security.aws-lambda-x-ray-tracing-not-active.aws-lambda-x-ray-tracing-not-active - the API function is PassThrough on purpose, the worker is Active (decision 79)
   for_each         = local.functions
   function_name    = "${var.name}-${each.key}"
   role             = aws_iam_role.function[each.key].arn
@@ -209,7 +214,7 @@ resource "aws_lambda_function" "function" {
   }
 
   tracing_config {
-    mode = "Active"
+    mode = each.value.tracing
   }
 
   logging_config {

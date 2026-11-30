@@ -12,7 +12,7 @@ A review of ThreatLens against the six pillars of the AWS Well-Architected Frame
 | Security | Two token checks, one IAM role per function naming single resources, one KMS key, private buckets, admin-created accounts, scans in CI | No WAF; the API is also reachable outside CloudFront |
 | Reliability | Queue with retries and a dead-letter queue, idempotent worker, optimistic locking, partial scans marked as such | One region, and point-in-time recovery has never been restored from |
 | Performance efficiency | Serverless sized to the work, static site on a CDN, bulk OSV calls with caching | Cold starts not measured; the API can only use 20 requests a second |
-| Cost optimization | About $1.40 a month idle, budget alarm on actual and forecast spend | X-Ray's default sampling traces almost every request at low traffic |
+| Cost optimization | About $1.40 a month idle, budget alarm on actual and forecast spend | Cognito's tier left at Essentials until Lite's features are checked |
 | Sustainability | Nothing runs when nobody uses it; uploads expire after 7 days | x86_64 instead of Graviton; findings files are kept forever |
 
 ## Operational excellence
@@ -120,10 +120,10 @@ The assumptions are listed so they can be checked:
 | KMS requests ($0.03 per 10,000) | $0 | $0.01 | about $0.30 |
 | CloudFront (1 TB and 10M requests free every month) | $0 | $0 | $0 |
 | CloudWatch (8 of 10 free alarms, 1 of 3 free dashboards, 4 of 10 free metrics, under 5 GB of logs free) | $0 | $0 | $0 |
-| X-Ray (100,000 traces free) | $0 | $0 | about $3 with default sampling, under $0.50 with a sampling rule |
+| X-Ray (100,000 traces free) | $0 | $0 | $0: only the worker is traced, one trace per scan (decision 79) |
 | Cognito (10,000 monthly users free) | $0 | $0 | $0 |
 | SQS, SNS email, Budgets | $0 | $0 | $0 |
-| **Total** | **about $1.40** | **about $1.50** | **about $6.50, or about $4 with an X-Ray sampling rule** |
+| **Total** | **about $1.40** | **about $1.50** | **about $3.50** |
 
 All three levels stay under the $10 budget alarm (decision 55). On an AWS account opened after 15 July 2025, the sign-up credits would cover these amounts for the first months.
 
@@ -134,8 +134,8 @@ All three levels stay under the $10 budget alarm (decision 55). On an AWS accoun
 
 ### Findings
 
-- **X-Ray sampling.** Both Lambdas have active tracing with AWS's default rule: the first request in each second, then 5% of the rest. At low, steady traffic almost every request is first in its second, so nearly all of them get traced. At a million requests a month that's several hundred thousand traces, against 100,000 free. A sampling rule with a smaller reservoir, or tracing on the worker only, fixes it. That's a small Terraform change, kept out of this review.
-- **Cognito tier.** The pool doesn't set `user_pool_tier`, so it gets AWS's default (Essentials). That's free up to 10,000 monthly users either way, but ThreatLens seems to use nothing Lite lacks (it uses the classic hosted UI and optional TOTP), and Lite is cheaper past the free tier. Confirm the feature list before switching. Setting it explicitly also stops the default from changing under it.
+- **X-Ray sampling.** Lambda traces the first request in each second and 5% of the rest, and ignores X-Ray sampling rules, so at low, steady traffic nearly every request would be traced: several hundred thousand traces at a million requests a month, against 100,000 free. The API function's tracing is PassThrough, which records nothing behind an HTTP API (no trace header), and only the worker is traced, one trace per scan (decision 79). The cost is losing API traces; slow API requests are found from the per-request log lines instead.
+- **Cognito tier.** The pool sets `user_pool_tier` to Essentials, AWS's default, so it can't change underneath. That's free up to 10,000 monthly users either way, but ThreatLens seems to use nothing Lite lacks (it uses the classic hosted UI and optional TOTP), and Lite is cheaper past the free tier. Confirm the feature list before switching.
 - **Graviton.** arm64 Lambda is about 20% cheaper per GB-second. The functions are x86_64 so CI can run the real Lambda image (decision 53). It's worth switching once CI can run an arm64 image, though at these volumes the saving is cents.
 
 ## Sustainability
@@ -156,8 +156,8 @@ All three levels stay under the $10 budget alarm (decision 55). On an AWS accoun
 
 1. **Before the first deploy (day 17):**
    - CloudTrail and GuardDuty on the account.
-   - An X-Ray sampling rule.
-   - `user_pool_tier` set explicitly.
+   - X-Ray cost: done, the worker only (decision 79). A sampling rule wouldn't have worked: Lambda ignores them.
+   - `user_pool_tier` set explicitly: done (Essentials).
    - A runbook for the 8 alarms: done, [RUNBOOK.md](RUNBOOK.md).
    - Drafts that outlive the API Lambda's 29 s timeout (#51): at least fail cleanly, and agree how drafts should run.
 2. **After the first deploy:**
