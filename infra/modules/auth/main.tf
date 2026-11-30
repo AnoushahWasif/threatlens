@@ -4,6 +4,9 @@ resource "aws_cognito_user_pool" "users" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
   mfa_configuration        = "OPTIONAL"
+  # Today's default, written down so it can't change underneath. Lite may be cheaper past
+  # 10,000 monthly users; switch only after checking its features against what's used here.
+  user_pool_tier = "ESSENTIALS"
 
   # No self sign-up: accounts are created by an admin. With sign-up open, anyone could make
   # throwaway accounts, each with its own caps and budgets (review of #18, decision 36).
