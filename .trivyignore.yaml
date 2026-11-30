@@ -16,3 +16,10 @@ misconfigurations:
       CloudFront in its key policy for no gain. The log bucket must use SSE-S3: S3 server
       access logging can't write to a bucket encrypted with a customer KMS key. Uploads and
       findings use KMS (day 16).
+  - id: AWS-0066
+    paths: ["**/modules/api/main.tf"]
+    statement: >-
+      The API function's tracing is PassThrough on purpose. Lambda ignores X-Ray sampling
+      rules and traces the first request each second, so active tracing would trace nearly
+      every API request (cost); HTTP APIs send no trace header, so PassThrough records none.
+      Its alarms use metrics. The worker keeps active tracing.
