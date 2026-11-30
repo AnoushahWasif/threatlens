@@ -28,6 +28,13 @@ module "data" {
 
   name                   = var.name
   worker_timeout_seconds = local.worker_timeout_seconds
+  log_bucket             = module.logs.bucket
+}
+
+module "logs" {
+  source = "./modules/logs"
+
+  name = var.name
 }
 
 module "web" {
@@ -37,6 +44,9 @@ module "web" {
   api_domain     = replace(aws_apigatewayv2_api.api.api_endpoint, "https://", "")
   script_hashes  = var.web_script_hashes
   cognito_domain = "https://${var.auth_domain_prefix}.auth.${var.region}.amazoncognito.com"
+
+  log_bucket             = module.logs.bucket
+  log_bucket_domain_name = module.logs.bucket_domain_name
 }
 
 module "auth" {
