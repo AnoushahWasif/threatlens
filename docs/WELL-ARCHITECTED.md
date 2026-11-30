@@ -49,7 +49,6 @@ A review of ThreatLens against the six pillars of the AWS Well-Architected Frame
 - **The API's own execute-api URL works around CloudFront.** The token checks still apply there, but a WAF on CloudFront wouldn't. The fix is a secret header added by CloudFront and checked at the API, or a Lambda authorizer that checks it.
 - **No custom domain**, so CloudFront uses its default certificate and its minimum TLS version can't be raised.
 - **No CloudTrail or GuardDuty set up in this project.** They belong to the account rather than the app, and should be on before day 17.
-- **No access logs for CloudFront or the buckets yet.** The Trivy exceptions for them expire on 15 Dec 2026.
 
 ## Reliability
 
@@ -164,7 +163,7 @@ All three levels stay under the $10 budget alarm (decision 55). On an AWS accoun
 2. **After the first deploy:**
    - Measure cold starts and tune memory with real scans.
    - Try a point-in-time restore once and write the steps down.
-3. **Before 15 Dec 2026:** access logs for CloudFront and both buckets (the Trivy exceptions expire).
+3. **Before 15 Dec 2026:** access logs for CloudFront and both buckets (the Trivy exceptions expire). Done in code (decision 78); live with the first deploy.
 4. **When there's a reason to pay for it:**
    - WAF on CloudFront, with the API locked to CloudFront.
    - A custom domain with TLS 1.2 minimum.

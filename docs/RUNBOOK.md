@@ -11,6 +11,9 @@ There's one section per alarm in `infra/modules/monitoring` (decision 74). Each 
   - `/aws/lambda/threatlens-api`: one JSON line per request, plus errors.
   - `/aws/lambda/threatlens-worker`: one line per scan outcome, plus errors.
   - `/aws/apigateway/threatlens-api`: API Gateway access logs. These include requests that never reached the Lambda, such as ones refused by the JWT check or the throttle.
+- **Access logs** (decision 78), in the bucket named by the `log_bucket` output of `terraform output`, kept 90 days:
+  - `cloudfront/`: every request CloudFront served, static files included, gzipped, a few minutes behind.
+  - `s3/web/` and `s3/uploads/`: requests made to the two buckets themselves, best effort and up to a few hours behind.
 - **Request ids:** every app log line has a `request_id`, and a scan's lines carry the id of the upload that started it. So one id finds everything about one request.
 - **What the logs never hold:** tokens, file contents, user text or exception messages (decision 73). Exceptions are logged by class and frames. If a frame doesn't explain it, reproduce the problem locally.
 - **Dashboard:** the `dashboard` output of `terraform output` has the same metrics side by side.

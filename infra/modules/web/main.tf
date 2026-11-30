@@ -64,6 +64,12 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "site" {
   }
 }
 
+resource "aws_s3_bucket_logging" "site" {
+  bucket        = aws_s3_bucket.site.id
+  target_bucket = var.log_bucket
+  target_prefix = "s3/web/"
+}
+
 resource "aws_s3_bucket_lifecycle_configuration" "site" {
   bucket = aws_s3_bucket.site.id
   rule {
@@ -217,6 +223,14 @@ resource "aws_cloudfront_distribution" "site" { # nosemgrep: terraform.aws.secur
   is_ipv6_enabled     = true
   # Europe and North America edges only: the cheapest class.
   price_class = "PriceClass_100"
+
+  # Standard logs: free to deliver, paid only as S3 storage. No cookies: they'd carry the
+  # session.
+  logging_config {
+    bucket          = var.log_bucket_domain_name
+    prefix          = "cloudfront/"
+    include_cookies = false
+  }
 
   origin {
     origin_id                = "site"

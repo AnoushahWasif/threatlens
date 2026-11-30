@@ -5,16 +5,14 @@ misconfigurations:
     statement: >-
       WAF costs about $5-10 a month and needs her approval. Until then, API Gateway
       throttling, the app's per-user limits and the budget alarm cover abuse.
-  - id: AWS-0010
-    statement: CloudFront access logs come with observability (day 19).
-    expired_at: 2026-12-15
   - id: AWS-0089
+    paths: ["**/modules/logs/main.tf"]
     statement: >-
-      S3 server access logs. The web bucket's only reader is CloudFront, whose logs cover it.
-      For the uploads bucket, reads and writes come only from the two Lambda roles; S3 data
-      events in CloudTrail come with observability (day 19).
-    expired_at: 2026-12-15
+      The log bucket's own access logs. Logging it into itself would log every log write,
+      and into another bucket would need yet another bucket to log that one.
   - id: AWS-0132
     statement: >-
       The web bucket holds the public site files; SSE-S3 is enough and a KMS key would need
-      CloudFront in its key policy for no gain. Uploads and findings use KMS (day 16).
+      CloudFront in its key policy for no gain. The log bucket must use SSE-S3: S3 server
+      access logging can't write to a bucket encrypted with a customer KMS key. Uploads and
+      findings use KMS (day 16).

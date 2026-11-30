@@ -13,6 +13,11 @@ output "web_distribution_id" {
   value       = module.web.distribution_id
 }
 
+output "log_bucket" {
+  description = "Access logs: cloudfront/, s3/web/ and s3/uploads/."
+  value       = module.logs.bucket
+}
+
 output "functions" {
   value = module.api.function_names
 }
