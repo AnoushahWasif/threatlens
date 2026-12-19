@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+import threading
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -39,8 +40,20 @@ VULN_ID_PATTERN = r"^[A-Z][A-Z0-9]*-[A-Za-z0-9\-:.]{1,60}$"
 VulnId = Annotated[str, Field(max_length=64, pattern=VULN_ID_PATTERN)]
 
 
+_clock_lock = threading.Lock()
+_last = datetime.min.replace(tzinfo=UTC)
+
+
 def _now() -> datetime:
-    return datetime.now(UTC)
+    """The time, never the same value twice in one process.
+
+    Lists are newest first by created_at. On Windows with Python 3.12 the clock moves in steps of a
+    millisecond or more, so two quick creates would tie and come back in storage order.
+    """
+    global _last
+    with _clock_lock:
+        _last = max(datetime.now(UTC), _last + timedelta(microseconds=1))
+        return _last
 
 
 class Dependency(Strict):

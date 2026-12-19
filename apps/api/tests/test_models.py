@@ -1,9 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
 
-from threatlens_api.models import Dependency, Ecosystem, Finding, ProjectCreate
+from threatlens_api.models import Dependency, Ecosystem, Finding, ProjectCreate, _now
 
 
 def dep(**overrides):
@@ -95,3 +96,13 @@ def test_finding_defaults():
     assert f.severity == "unknown"
     assert f.in_kev is False
     assert f.aliases == []
+
+
+def test_the_clock_never_repeats_so_newest_first_has_no_ties():
+    # Windows on Python 3.12 gives the same datetime.now() for a millisecond or more.
+    times = [_now() for _ in range(10_000)]
+    assert all(a < b for a, b in zip(times, times[1:], strict=False))
+
+    with ThreadPoolExecutor(8) as pool:
+        from_threads = list(pool.map(lambda _: _now(), range(10_000)))
+    assert len(set(from_threads)) == len(from_threads)
