@@ -5,6 +5,7 @@ Development uses a local stand-in issuer with a key that exists only in this pro
 the API runs the same checks in both places.
 """
 
+import functools
 import json
 import logging
 import math
@@ -113,13 +114,19 @@ def _unavailable(wait: float) -> ApiError:
     )
 
 
+@functools.cache
+def _process_key() -> rsa.RSAPrivateKey:
+    # One per process: a 3072-bit key takes about 0.1 s to make, and tests build an app each.
+    return rsa.generate_private_key(public_exponent=65_537, key_size=3_072)
+
+
 class LocalIssuer:
     """Dev-only stand-in for Cognito. The private key is made at startup and never stored."""
 
     def __init__(self, client_id: str):
         self.client_id = client_id
         self.kid = secrets.token_hex(8)
-        self._key = rsa.generate_private_key(public_exponent=65_537, key_size=2_048)
+        self._key = _process_key()
 
     def signing_key(self, token: str):
         if jwt.get_unverified_header(token).get("kid") != self.kid:
