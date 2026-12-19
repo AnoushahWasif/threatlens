@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from threatlens_api.auth import LOCAL_ISSUER, JwksKeys
+from threatlens_api.auth import LOCAL_ISSUER, JwksKeys, _process_key
 from threatlens_api.drafting import DraftResult
 from threatlens_api.limits import HourlyBudget
 from threatlens_api.main import create_app
@@ -154,7 +154,9 @@ def test_a_little_clock_skew_is_allowed(anon, token):
 
 def test_tokens_from_another_api_process_are_rejected(anon):
     # Each process makes its own local key, so a token from another one doesn't carry over.
+    _process_key.cache_clear()  # what a fresh process would start with
     other = create_app(Settings(environment="test", _env_file=None))
+    assert other.state.local_issuer._key is not anon.app.state.local_issuer._key
     stranger = other.state.local_issuer.issue("alice")
     assert anon.post("/threat-models", json=MODEL, headers=bearer(stranger)).status_code == 401
 
