@@ -89,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.threat_models = ThreatModelStore(repo, budget=writes)
     app.state.projects = ProjectStore(repo, budget=writes)
     app.state.drafter = make_drafter(settings)
+    app.state.draft_seconds = settings.llm_draft_seconds
     app.state.draft_budget = HourlyBudget(
         settings.llm_drafts_per_hour, per_user=settings.llm_drafts_per_user_per_hour
     )
@@ -184,10 +185,19 @@ def make_drafter(settings: Settings, secrets_client=None) -> Drafter | None:
     if settings.llm_provider != "anthropic":
         return None
     if settings.llm_api_key is not None:
-        return ClaudeDrafter(settings.llm_api_key.get_secret_value(), settings.llm_model)
+        return ClaudeDrafter(
+            settings.llm_api_key.get_secret_value(),
+            settings.llm_model,
+            timeout=settings.llm_draft_seconds,
+        )
     if settings.llm_api_key_secret_id is not None:
         client = secrets_client or boto3.client("secretsmanager", region_name=settings.aws_region)
-        return SecretKeyDrafter(settings.llm_api_key_secret_id, settings.llm_model, client)
+        return SecretKeyDrafter(
+            settings.llm_api_key_secret_id,
+            settings.llm_model,
+            client,
+            timeout=settings.llm_draft_seconds,
+        )
     return None
 
 

@@ -66,7 +66,7 @@ def user_message(architecture: str) -> str:
     return f"<architecture>\n{body}\n</architecture>\n\nDraft the STRIDE threat model."
 
 
-ErrorKind = Literal["invalid", "refused", "rate_limited", "upstream"]
+ErrorKind = Literal["invalid", "refused", "rate_limited", "upstream", "timeout"]
 
 
 class DraftError(Exception):
@@ -125,8 +125,9 @@ class SecretKeyDrafter:
     be retried), not every route of the API.
     """
 
-    def __init__(self, secret_id: str, model: str, secrets_client):
+    def __init__(self, secret_id: str, model: str, secrets_client, timeout: float = 90.0):
         self.model_name = model
+        self._timeout = timeout
         self._secret_id = secret_id
         self._secrets = secrets_client
         self._inner: ClaudeDrafter | None = None
@@ -148,15 +149,22 @@ class SecretKeyDrafter:
         async with self._lock:
             if self._inner is None:
                 key = await asyncio.to_thread(self._read_key)
-                self._inner = ClaudeDrafter(key, self.model_name)
+                self._inner = ClaudeDrafter(key, self.model_name, timeout=self._timeout)
         return await self._inner.draft(architecture)
 
 
 class ClaudeDrafter:
-    def __init__(self, api_key: str, model: str, client: anthropic.AsyncAnthropic | None = None):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        client: anthropic.AsyncAnthropic | None = None,
+        timeout: float = 90.0,
+    ):
         self.model_name = model
+        # Per request. The route's deadline covers the retries as well.
         self._client = client or anthropic.AsyncAnthropic(
-            api_key=api_key, timeout=90.0, max_retries=2
+            api_key=api_key, timeout=timeout, max_retries=2
         )
 
     async def draft(self, architecture: str) -> DraftResult:
@@ -177,6 +185,8 @@ class ClaudeDrafter:
             )
         except anthropic.RateLimitError as e:
             raise DraftError("rate_limited") from e
+        except anthropic.APITimeoutError as e:
+            raise DraftError("timeout") from e
         except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
             raise DraftError("upstream", type(e).__name__) from e
 

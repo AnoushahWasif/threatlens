@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import math
 from uuid import UUID
@@ -21,6 +22,7 @@ DRAFT_ERRORS = {
     "invalid": (502, "llm_bad_output", "The model's answer wasn't a usable threat model"),
     "rate_limited": (503, "llm_busy", "The LLM provider is busy; try again in a minute"),
     "upstream": (502, "llm_unavailable", "Couldn't reach the LLM provider"),
+    "timeout": (504, "llm_timeout", "The draft took too long; try a shorter description"),
 }
 
 
@@ -85,7 +87,11 @@ async def _draft(
         )
 
     try:
-        result = await drafter.draft(model.architecture)
+        try:
+            async with asyncio.timeout(request.app.state.draft_seconds):
+                result = await drafter.draft(model.architecture)
+        except TimeoutError as e:
+            raise DraftError("timeout") from e
     except DraftError as e:
         # Log the kind only: the architecture text is the user's and stays out of logs.
         log.warning("threat draft failed", extra={"kind": e.kind, "model_id": str(model_id)})
