@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     llm_drafts_per_hour: int = Field(default=20, ge=1, le=1_000)
     # Per user as well, so one account can't use up everyone's drafts.
     llm_drafts_per_user_per_hour: int = Field(default=5, ge=1, le=1_000)
+    # The whole draft (key read, call, retries). In AWS it has to end before the API Lambda's
+    # 29 s, or the user gets API Gateway's error and the lease stays held (issue #51).
+    llm_draft_seconds: float = Field(default=90.0, ge=5, le=600)
     max_request_bytes: int = 1_000_000
     # DynamoDB write units (1 per KB written) per user per hour. 20,000 is about $0.60 a day
     # per account at on-demand prices, far above a person editing by hand even on a model

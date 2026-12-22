@@ -118,7 +118,7 @@ fields @timestamp, @message
 ```
 
 **Usually:**
-- **API timeout at 29 s on the draft route:** a known gap (issue #51). The LLM client allows 90 s per try, but the Lambda stops at 29 s, so a long draft dies as a timeout. Its cost has already counted toward the hourly cap, and its lease runs out after 6 minutes.
+- **`llm_timeout` (504) on the draft route:** a draft ran past `THREATLENS_LLM_DRAFT_SECONDS` (22 s in AWS, decision 80). The lease is released and the call counted toward the hourly cap. Many of these mean real drafts need longer than the API can give; that's issue #51's queued worker. An actual Lambda timeout at 29 s on this route means the store calls around the draft took the remaining 7 s.
 - **API timeout at 29 s anywhere else:** something blocked. OSV, EPSS and GitHub calls have their own timeouts (10 s by default, 30 s for the KEV download), so look for a call without one in X-Ray.
 - **Out of memory** (`Runtime.ExitError`, with `Max Memory Used` at the limit): a big upload parsed in memory. Raise `memory` in `infra/modules/api/main.tf` and check the upload limits held.
 - **Import error after a deploy:** the zip is missing a package. The CI `lambda-package` job should have caught it, so roll back to the previous zip.

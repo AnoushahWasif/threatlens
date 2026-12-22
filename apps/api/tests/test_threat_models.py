@@ -1,4 +1,6 @@
+import asyncio
 import os
+import time
 from uuid import UUID
 
 import pytest
@@ -133,6 +135,7 @@ def test_redraft_keeps_what_a_person_touched(app, client, new_model):
         ("invalid", 502, "llm_bad_output"),
         ("rate_limited", 503, "llm_busy"),
         ("upstream", 502, "llm_unavailable"),
+        ("timeout", 504, "llm_timeout"),
     ],
 )
 def test_draft_failures_leave_the_model_unchanged(app, client, new_model, kind, status, code):
@@ -159,6 +162,31 @@ def test_draft_limit(app, client, new_model):
     assert r.json()["error"]["code"] == "draft_limit"
     assert 0 < int(r.headers["Retry-After"]) <= 3600
     assert len(fake.calls) == 1
+
+
+def test_a_draft_past_the_deadline_fails_cleanly(app, client, new_model):
+    class Hangs(FakeDrafter):
+        async def draft(self, architecture):
+            if not self.calls:
+                self.calls.append(architecture)
+                await asyncio.sleep(30)
+            return await super().draft(architecture)
+
+    app.state.drafter = Hangs([draft("Later")])
+    app.state.draft_seconds = 0.05
+    app.state.draft_budget = HourlyBudget(2)
+    model_id = new_model()
+
+    started = time.monotonic()
+    r = client.post(f"/threat-models/{model_id}/draft")
+    assert time.monotonic() - started < 5
+    assert r.status_code == 504
+    assert r.json()["error"]["code"] == "llm_timeout"
+    assert client.get(f"/threat-models/{model_id}").json()["threats"] == []
+
+    # The lease is released, and the timed-out call still counted (it may have been billed).
+    assert client.post(f"/threat-models/{model_id}/draft").status_code == 200
+    assert client.post(f"/threat-models/{model_id}/draft").json()["error"]["code"] == "draft_limit"
 
 
 def test_draft_on_missing_model_costs_nothing(app, client):

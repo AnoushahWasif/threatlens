@@ -89,6 +89,12 @@ def test_rejects_unknown_provider_and_bad_draft_cap():
         Settings(llm_drafts_per_hour=0, _env_file=None)
 
 
+@pytest.mark.parametrize("seconds", [0, 4.9, 601])
+def test_draft_deadline_has_bounds(seconds):
+    with pytest.raises(ValidationError):
+        Settings(llm_draft_seconds=seconds, _env_file=None)
+
+
 def test_prod_rejects_wildcard_cors():
     with pytest.raises(ValidationError, match="Wildcard"):
         prod(cors_origins=["*"])
