@@ -203,6 +203,16 @@ def test_network_error():
     assert e.value.kind == "upstream"
 
 
+def test_timeout_is_its_own_kind():
+    def slow(request):
+        raise httpx2.ReadTimeout("no answer")
+
+    d, _ = drafter(slow)
+    with pytest.raises(DraftError) as e:
+        run(d)
+    assert e.value.kind == "timeout"
+
+
 # --- HourlyBudget --------------------------------------------------------------
 
 
@@ -243,7 +253,7 @@ def test_key_is_read_on_first_draft_once_and_kept(monkeypatch):
     made = []
 
     class Fake:
-        def __init__(self, key, model):
+        def __init__(self, key, model, timeout):
             made.append(key)
 
         async def draft(self, architecture):
@@ -282,3 +292,13 @@ def test_make_drafter_uses_the_secret_when_no_key_is_set():
 
     settings = Settings(llm_provider="anthropic", llm_api_key_secret_id=SECRET, _env_file=None)
     assert isinstance(make_drafter(settings, secrets_client=FakeSecrets()), SecretKeyDrafter)
+
+
+def test_make_drafter_gives_the_sdk_the_draft_deadline():
+    from threatlens_api.main import make_drafter
+    from threatlens_api.settings import Settings
+
+    settings = Settings(
+        llm_provider="anthropic", llm_api_key="k" * 32, llm_draft_seconds=22, _env_file=None
+    )
+    assert make_drafter(settings)._client.timeout == 22
