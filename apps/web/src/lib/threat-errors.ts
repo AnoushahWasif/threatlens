@@ -9,6 +9,7 @@ const BY_CODE: Partial<Record<ApiErrorCode, string>> = {
   llm_bad_output: "The AI's answer wasn't usable. Try drafting again.",
   llm_busy: "The AI provider is busy. Try again in a minute.",
   llm_unavailable: "Couldn't reach the AI provider. Try again later.",
+  llm_timeout: "The AI took too long to draft this. Try again, or shorten the architecture description.",
   too_many_threats: `This model already has the maximum of ${LIMITS.threats} threats. Delete some first.`,
   duplicate_threat: "There's already a threat with this title in this category.",
   draft_in_progress: "A draft for this model is already running. Wait for it to finish.",

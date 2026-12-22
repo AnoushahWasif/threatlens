@@ -18,3 +18,9 @@ describe("errorMessage for storage errors", () => {
     expect(errorMessage(new ApiError("http", 500))).toBe("The ThreatLens API returned an error.");
   });
 });
+
+describe("errorMessage for drafting errors", () => {
+  it("says a timed-out draft took too long and what to try", () => {
+    expect(errorMessage(new ApiError("http", 504, "llm_timeout"))).toMatch(/took too long.*shorten/);
+  });
+});

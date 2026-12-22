@@ -29,6 +29,7 @@ export const KNOWN_CODES = [
   "llm_bad_output",
   "llm_busy",
   "llm_unavailable",
+  "llm_timeout",
   "edit_conflict",
   "too_large",
   "too_many_projects",
