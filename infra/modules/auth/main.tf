@@ -4,9 +4,11 @@ resource "aws_cognito_user_pool" "users" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
   mfa_configuration        = "OPTIONAL"
-  # Today's default, written down so it can't change underneath. Lite may be cheaper past
-  # 10,000 monthly users; switch only after checking its features against what's used here.
-  user_pool_tier = "ESSENTIALS"
+  # Lite has every feature used here (classic hosted UI, optional TOTP, admin-only accounts,
+  # code + PKCE) and costs less past the 10,000 free monthly users (decision 81, #70).
+  # Moving to Essentials becomes necessary only for managed login, passkeys, email MFA or
+  # refresh-token rotation.
+  user_pool_tier = "LITE"
 
   # No self sign-up: accounts are created by an admin. With sign-up open, anyone could make
   # throwaway accounts, each with its own caps and budgets (review of #18, decision 36).
@@ -38,6 +40,9 @@ resource "aws_cognito_user_pool" "users" {
 resource "aws_cognito_user_pool_domain" "hosted_ui" {
   domain       = var.domain_prefix
   user_pool_id = aws_cognito_user_pool.users.id
+  # 1 is the classic hosted UI, which Lite includes; 2 (managed login) needs Essentials.
+  # Set because the API's default isn't documented.
+  managed_login_version = 1
 }
 
 # The web app's client: public (a static site can't keep a secret), so authorization code
