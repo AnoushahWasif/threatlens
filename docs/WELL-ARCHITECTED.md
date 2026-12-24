@@ -12,7 +12,7 @@ A review of ThreatLens against the six pillars of the AWS Well-Architected Frame
 | Security | Two token checks, one IAM role per function naming single resources, one KMS key, private buckets, admin-created accounts, scans in CI | No WAF; the API is also reachable outside CloudFront |
 | Reliability | Queue with retries and a dead-letter queue, idempotent worker, optimistic locking, partial scans marked as such | One region, and point-in-time recovery has never been restored from |
 | Performance efficiency | Serverless sized to the work, static site on a CDN, bulk OSV calls with caching | Cold starts not measured; the API can only use 20 requests a second |
-| Cost optimization | About $1.40 a month idle, budget alarm on actual and forecast spend | Cognito's tier left at Essentials until Lite's features are checked |
+| Cost optimization | About $1.40 a month idle, budget alarm on actual and forecast spend; Cognito on Lite (decision 81) | x86_64 instead of Graviton (below) |
 | Sustainability | Nothing runs when nobody uses it; uploads expire after 7 days | x86_64 instead of Graviton; findings files are kept forever |
 
 ## Operational excellence
@@ -135,7 +135,7 @@ All three levels stay under the $10 budget alarm (decision 55). On an AWS accoun
 ### Findings
 
 - **X-Ray sampling.** Lambda traces the first request in each second and 5% of the rest, and ignores X-Ray sampling rules, so at low, steady traffic nearly every request would be traced: several hundred thousand traces at a million requests a month, against 100,000 free. The API function's tracing is PassThrough, which records nothing behind an HTTP API (no trace header), and only the worker is traced, one trace per scan (decision 79). The cost is losing API traces; slow API requests are found from the per-request log lines instead.
-- **Cognito tier.** The pool sets `user_pool_tier` to Essentials, AWS's default, so it can't change underneath. That's free up to 10,000 monthly users either way, but ThreatLens seems to use nothing Lite lacks (it uses the classic hosted UI and optional TOTP), and Lite is cheaper past the free tier. Confirm the feature list before switching.
+- **Cognito tier.** Checked against AWS's feature-plan table (#70): ThreatLens uses nothing Lite lacks, so the pool is on Lite, with the classic hosted UI pinned because managed login needs Essentials (decision 81). Free up to 10,000 monthly users on either plan; past that Lite costs about a third as much.
 - **Graviton.** arm64 Lambda is about 20% cheaper per GB-second. The functions are x86_64 so CI can run the real Lambda image (decision 53). It's worth switching once CI can run an arm64 image, though at these volumes the saving is cents.
 
 ## Sustainability
@@ -157,7 +157,7 @@ All three levels stay under the $10 budget alarm (decision 55). On an AWS accoun
 1. **Before the first deploy (day 17):**
    - CloudTrail and GuardDuty on the account.
    - X-Ray cost: done, the worker only (decision 79). A sampling rule wouldn't have worked: Lambda ignores them.
-   - `user_pool_tier` set explicitly: done (Essentials).
+   - `user_pool_tier` set explicitly: done (Lite, decision 81).
    - A runbook for the 8 alarms: done, [RUNBOOK.md](RUNBOOK.md).
    - Drafts that outlive the API Lambda's 29 s timeout (#51): at least fail cleanly, and agree how drafts should run.
 2. **After the first deploy:**
